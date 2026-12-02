@@ -15,7 +15,7 @@ concurrency:
 jobs:
   actualizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -30,12 +30,15 @@ jobs:
       - name: Descargar datos y recalcular
         env:
           SEC_EMAIL: ${{ secrets.SEC_EMAIL }}
+          MAX_MINUTOS_FUND: "75"
+          PYTHONUNBUFFERED: "1"
         run: python motor.py
 
       - name: Publicar resultados
+        if: always()
         run: |
           git config user.name "radar-valor-bot"
           git config user.email "radar-valor-bot@users.noreply.github.com"
-          git add datos docs valoracion.xlsx
+          git add -A datos docs valoracion.xlsx 2>/dev/null || git add -A datos
           git diff --cached --quiet || git commit -m "Actualización $(date -u +'%Y-%m-%d')"
           git push

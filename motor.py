@@ -15,6 +15,7 @@ Genera:
 from __future__ import annotations
 
 import argparse
+import os
 import datetime as dt
 import io
 import sys
@@ -38,9 +39,9 @@ N_ANIOS = 5            # años de BPA para normalizar
 
 # La SEC (EDGAR) da 5+ años exactos de BPA de empresas de EE. UU. gratis, pero exige un email de contacto
 # en las peticiones. PON AQUÍ TU EMAIL (no se publica en ningún sitio, solo se envía a la SEC):
-import os
 SEC_EMAIL = os.environ.get("SEC_EMAIL") or "pon-tu-email@ejemplo.com"
 DIAS_FUNDAMENTALES = 7  # cada cuántos días se vuelven a bajar los fundamentales
+MAX_MINUTOS_FUND = float(os.environ.get("MAX_MINUTOS_FUND", "0") or 0)  # 0 = sin límite; el robot usa 75
 
 # Parámetros por defecto (se pueden cambiar luego en el Excel y en la app)
 PARAMS_DEFECTO = {
@@ -251,16 +252,28 @@ def actualizar_fundamentales(universo: pd.DataFrame, forzar: bool = False) -> pd
     pendientes = [t for t in universo["ticker"] if t not in frescos]
     print(f"Fundamentales: {len(frescos)} al día, {len(pendientes)} por descargar…")
 
-    nuevos, hechos = [], 0
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        futuros = {ex.submit(descargar_fundamentales, t): t for t in pendientes}
+    nuevos, hechos, t0 = [], 0, time.time()
+
+    def guardar():
+        d = pd.concat([previo[~previo["ticker"].isin([n["ticker"] for n in nuevos])], pd.DataFrame(nuevos)], ignore_index=True)
+        d.to_csv(F_FUND, index=False)
+
+    ex = ThreadPoolExecutor(max_workers=4)
+    futuros = {ex.submit(descargar_fundamentales, t): t for t in pendientes}
+    try:
         for f in as_completed(futuros):
             r = f.result()
             if r:
                 nuevos.append(r)
             hechos += 1
             if hechos % 25 == 0 or hechos == len(pendientes):
-                print(f"  {hechos}/{len(pendientes)}")
+                print(f"  {hechos}/{len(pendientes)} ({(time.time() - t0) / 60:.0f} min)", flush=True)
+                guardar()                                    # punto de control: no se pierde lo descargado
+            if MAX_MINUTOS_FUND and time.time() - t0 > MAX_MINUTOS_FUND * 60:
+                print(f"[aviso] Límite de {MAX_MINUTOS_FUND:.0f} min alcanzado: el resto se descargará en la próxima ejecución.")
+                break
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
 
     df = pd.concat([previo[~previo["ticker"].isin([n["ticker"] for n in nuevos])], pd.DataFrame(nuevos)],
                    ignore_index=True)
