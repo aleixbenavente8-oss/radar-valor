@@ -75,8 +75,7 @@ def cargar_universo() -> pd.DataFrame:
     partes = []
     cache = DATOS / "universo_usa.csv"
     trozos = []
-    for url, nombre, minimo in (("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "S&P 500", 400),
-                                ("https://en.wikipedia.org/wiki/Nasdaq-100", "Nasdaq-100", 80)):
+    for url, nombre, minimo in (("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "S&P 500", 400),):
         try:
             trozos.append(_leer_wiki(url, nombre, minimo))
         except Exception as e:
@@ -176,13 +175,48 @@ def eps_sec(ticker: str) -> pd.Series | None:
     return None
 
 
+def _fila(df: pd.DataFrame, nombres) -> pd.Series | None:
+    for n in nombres:
+        if df is not None and not df.empty and n in df.index:
+            s = pd.to_numeric(df.loc[n], errors="coerce")
+            if s.notna().any():
+                return s
+    return None
+
+
+def bpa_desde_cuentas(df: pd.DataFrame, acciones_actuales) -> pd.Series | None:
+    """BPA por ejercicio. Usa la fila de BPA si viene rellena; si no, beneficio atribuible / acciones diluidas medias
+    (o, si faltan, acciones actuales). Devuelve Serie de antiguo a reciente sin huecos."""
+    if df is None or df.empty:
+        return None
+    eps = _fila(df, ("Diluted EPS", "DilutedEPS", "Basic EPS", "BasicEPS"))
+    bn = _fila(df, ("Diluted NI Availto Com Stockholders", "Net Income Common Stockholders", "Net Income"))
+    acc = _fila(df, ("Diluted Average Shares", "Basic Average Shares"))
+    calc = None
+    if bn is not None:
+        den = acc if acc is not None else pd.Series(acciones_actuales, index=bn.index, dtype=float)
+        if acc is not None and acciones_actuales:      # años sin dato de acciones medias -> acciones actuales
+            den = den.fillna(float(acciones_actuales))
+        calc = bn / den.replace(0, np.nan)
+    if eps is not None and calc is not None:
+        eps = eps.fillna(calc)                           # completa huecos de la fila oficial
+    elif eps is None:
+        eps = calc
+    if eps is None:
+        return None
+    eps = eps.dropna()
+    eps.index = pd.to_datetime(eps.index)
+    return eps.sort_index() if len(eps) else None
+
+
 def descargar_fundamentales(ticker: str) -> dict | None:
     import yfinance as yf
     for intento in range(3):
         try:
             t = yf.Ticker(ticker)
             info = t.info or {}
-            eps = _fila_eps(t.get_income_stmt(freq="yearly", pretty=True))
+            acciones = info.get("sharesOutstanding") or info.get("impliedSharesOutstanding")
+            eps = bpa_desde_cuentas(t.get_income_stmt(freq="yearly", pretty=True), acciones)
             if eps is None:
                 return {"ticker": ticker, "error": "sin BPA"}
             eps = eps.sort_index().iloc[-N_ANIOS:]          # de más antiguo a más reciente
@@ -202,8 +236,11 @@ def descargar_fundamentales(ticker: str) -> dict | None:
             fx = _fx(div_fin, div_px_real)
             eps = eps * fx
 
-            ttm = _fila_eps(getattr(t, "ttm_income_stmt", None))
-            eps_ttm = float(ttm.iloc[0]) * fx if ttm is not None else (info.get("trailingEps") or np.nan)
+            try:
+                ttm = bpa_desde_cuentas(t.ttm_income_stmt, acciones)
+            except Exception:
+                ttm = None
+            eps_ttm = float(ttm.iloc[-1]) * fx if ttm is not None else (info.get("trailingEps") or np.nan)
 
             # PER histórico: precio al cierre de cada ejercicio / BPA de ese ejercicio
             hist = t.history(period=f"{N_ANIOS + 1}y", auto_adjust=False)["Close"] * factor_px
@@ -260,18 +297,18 @@ def actualizar_fundamentales(universo: pd.DataFrame, forzar: bool = False) -> pd
 
     ex = ThreadPoolExecutor(max_workers=4)
     futuros = {ex.submit(descargar_fundamentales, t): t for t in pendientes}
+    from concurrent.futures import TimeoutError as FutTimeout
     try:
-        for f in as_completed(futuros):
-            r = f.result()
-            if r:
-                nuevos.append(r)
-            hechos += 1
-            if hechos % 25 == 0 or hechos == len(pendientes):
-                print(f"  {hechos}/{len(pendientes)} ({(time.time() - t0) / 60:.0f} min)", flush=True)
-                guardar()                                    # punto de control: no se pierde lo descargado
-            if MAX_MINUTOS_FUND and time.time() - t0 > MAX_MINUTOS_FUND * 60:
-                print(f"[aviso] Límite de {MAX_MINUTOS_FUND:.0f} min alcanzado: el resto se descargará en la próxima ejecución.")
-                break
+      for f in as_completed(futuros, timeout=(MAX_MINUTOS_FUND * 60) if MAX_MINUTOS_FUND else None):
+        r = f.result()
+        if r:
+            nuevos.append(r)
+        hechos += 1
+        if hechos % 25 == 0 or hechos == len(pendientes):
+            print(f"  {hechos}/{len(pendientes)} ({(time.time() - t0) / 60:.0f} min)", flush=True)
+            guardar()                                    # punto de control: no se pierde lo descargado
+    except FutTimeout:
+        print(f"[aviso] Límite de {MAX_MINUTOS_FUND:.0f} min alcanzado ({hechos}/{len(pendientes)}): el resto en la próxima ejecución.")
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
 
@@ -637,6 +674,9 @@ if __name__ == "__main__":
     a = ap.parse_args()
     try:
         actualizar(a.completo, a.limite)
+        codigo = 0
     except Exception as e:
         print(f"ERROR: {e}")
-        sys.exit(1)
+        codigo = 1
+    sys.stdout.flush()
+    os._exit(codigo)   # no espera a descargas colgadas en segundo plano
