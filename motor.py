@@ -39,7 +39,7 @@ N_ANIOS = 5            # años de BPA para normalizar
 # La SEC (EDGAR) da 5+ años exactos de BPA de empresas de EE. UU. gratis, pero exige un email de contacto
 # en las peticiones. PON AQUÍ TU EMAIL (no se publica en ningún sitio, solo se envía a la SEC):
 import os
-SEC_EMAIL = os.environ.get("SEC_EMAIL", "pon-tu-email@ejemplo.com")
+SEC_EMAIL = os.environ.get("SEC_EMAIL") or "pon-tu-email@ejemplo.com"
 DIAS_FUNDAMENTALES = 7  # cada cuántos días se vuelven a bajar los fundamentales
 
 # Parámetros por defecto (se pueden cambiar luego en el Excel y en la app)
@@ -56,13 +56,14 @@ PARAMS_DEFECTO = {
 }
 
 # ----------------------------------------------------------------------------- universo
-def _leer_wiki(url: str, col_ticker: str, nombre_indice: str) -> pd.DataFrame:
+def _leer_wiki(url: str, nombre_indice: str, minimo: int) -> pd.DataFrame:
     import requests
-    html = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30).text
+    html = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (radar-valor)"}, timeout=30).text
     for t in pd.read_html(io.StringIO(html)):
         cols = [str(c) for c in t.columns]
-        if col_ticker in cols:
-            df = pd.DataFrame({"ticker": t[col_ticker].astype(str).str.replace(".", "-", regex=False)})
+        col = next((c for c in ("Symbol", "Ticker", "Ticker symbol") if c in cols), None)
+        if col and len(t) >= minimo:
+            df = pd.DataFrame({"ticker": t[col].astype(str).str.strip().str.replace(".", "-", regex=False)})
             df["indice"] = nombre_indice
             df["region"] = "EE. UU."
             return df
@@ -72,13 +73,18 @@ def _leer_wiki(url: str, col_ticker: str, nombre_indice: str) -> pd.DataFrame:
 def cargar_universo() -> pd.DataFrame:
     partes = []
     cache = DATOS / "universo_usa.csv"
-    try:
-        sp = _leer_wiki("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "Symbol", "S&P 500")
-        nq = _leer_wiki("https://en.wikipedia.org/wiki/Nasdaq-100", "Ticker", "Nasdaq-100")
-        usa = pd.concat([sp, nq]).drop_duplicates("ticker", keep="first")
+    trozos = []
+    for url, nombre, minimo in (("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "S&P 500", 400),
+                                ("https://en.wikipedia.org/wiki/Nasdaq-100", "Nasdaq-100", 80)):
+        try:
+            trozos.append(_leer_wiki(url, nombre, minimo))
+        except Exception as e:
+            print(f"[aviso] No pude leer {nombre} de Wikipedia ({e}).")
+    if trozos:
+        usa = pd.concat(trozos).drop_duplicates("ticker", keep="first")
         usa.to_csv(cache, index=False)
-    except Exception as e:  # sin internet o Wikipedia cambia el formato -> usa la última lista guardada
-        print(f"[aviso] No pude leer S&P 500 / Nasdaq-100 de Wikipedia ({e}). Uso la lista guardada.")
+    else:  # sin internet o Wikipedia cambia el formato -> usa la última lista guardada
+        print("[aviso] Uso la última lista de EE. UU. guardada.")
         usa = pd.read_csv(cache) if cache.exists() else pd.DataFrame(columns=["ticker", "indice", "region"])
     partes.append(usa)
     if F_UNIV_EXTRA.exists():
@@ -105,7 +111,7 @@ def _fx(de: str, a: str) -> float:
 def _fila_eps(df: pd.DataFrame) -> pd.Series | None:
     if df is None or df.empty:
         return None
-    for fila in ("Diluted EPS", "Basic EPS"):
+    for fila in ("Diluted EPS", "DilutedEPS", "Basic EPS", "BasicEPS"):
         if fila in df.index:
             s = pd.to_numeric(df.loc[fila], errors="coerce").dropna()
             if len(s):
@@ -175,7 +181,7 @@ def descargar_fundamentales(ticker: str) -> dict | None:
         try:
             t = yf.Ticker(ticker)
             info = t.info or {}
-            eps = _fila_eps(t.get_income_stmt(freq="yearly"))
+            eps = _fila_eps(t.get_income_stmt(freq="yearly", pretty=True))
             if eps is None:
                 return {"ticker": ticker, "error": "sin BPA"}
             eps = eps.sort_index().iloc[-N_ANIOS:]          # de más antiguo a más reciente
@@ -259,6 +265,13 @@ def actualizar_fundamentales(universo: pd.DataFrame, forzar: bool = False) -> pd
     df = pd.concat([previo[~previo["ticker"].isin([n["ticker"] for n in nuevos])], pd.DataFrame(nuevos)],
                    ignore_index=True)
     df = df[df["ticker"].isin(universo["ticker"])]
+    for c in ("error", "divisa", "fecha_fund"):
+        if c not in df:
+            df[c] = np.nan
+    errs = pd.Series([n.get("error") for n in nuevos if n.get("error")])
+    print(f"Fundamentales nuevos OK: {len(nuevos) - len(errs)} · con error: {len(errs)}")
+    if len(errs):
+        print("  Errores más frecuentes:", errs.str[:80].value_counts().head(5).to_dict())
     df.to_csv(F_FUND, index=False)
     return df
 
@@ -592,6 +605,8 @@ def actualizar(forzar: bool = False, limite: int | None = None) -> Path:
     print(f"Universo: {len(univ)} empresas")
     fund = actualizar_fundamentales(univ, forzar)
     ok = fund[fund["error"].fillna("") == ""]
+    if ok.empty:
+        raise RuntimeError("No se pudo descargar ninguna empresa (mira los errores de arriba).")
     actualizar_precios(ok["ticker"].tolist(), dict(zip(ok["ticker"], ok["divisa"])))
     df = tabla_completa()
     ruta = escribir_excel(df)
