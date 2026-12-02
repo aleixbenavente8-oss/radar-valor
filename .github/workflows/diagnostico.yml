@@ -11,32 +11,23 @@ jobs:
       - name: Probar yfinance
         run: |
           python - <<'PY'
-          import yfinance as yf, pandas as pd, traceback
-          pd.set_option("display.width", 250); pd.set_option("display.max_columns", 8)
-          print("yfinance", yf.__version__)
+          import yfinance as yf, pandas as pd, requests
+          from io import StringIO
           for tk in ["AAPL", "SAN.MC"]:
               t = yf.Ticker(tk)
-              print("=====", tk)
-              for nombre, f in [("income_stmt", lambda: t.income_stmt),
-                                ("get_income_stmt pretty", lambda: t.get_income_stmt(freq="yearly", pretty=True)),
-                                ("get_income_stmt raw", lambda: t.get_income_stmt(freq="yearly")),
-                                ("ttm_income_stmt", lambda: t.ttm_income_stmt),
-                                ("earnings_history? financials", lambda: t.financials)]:
-                  try:
-                      d = f()
-                      print(f"--- {nombre}: tipo={type(d).__name__} shape={getattr(d,'shape',None)}")
-                      if hasattr(d, "index"):
-                          print("    filas con EPS:", [i for i in d.index if "eps" in str(i).lower()][:6])
-                          print("    columnas:", list(d.columns)[:6])
-                  except Exception as e:
-                      print(f"--- {nombre}: ERROR {type(e).__name__}: {str(e)[:300]}")
+              d = t.income_stmt
+              print("=====", tk, "FILAS:", list(d.index))
+              for f in d.index:
+                  if any(k in str(f).lower() for k in ("net income", "shares", "average")):
+                      print("   ", f, list(d.loc[f].values))
+              q = t.ttm_income_stmt
+              print("TTM FILAS:", [f for f in q.index if any(k in str(f).lower() for k in ("net income", "shares", "average"))])
+          for url in ["https://en.wikipedia.org/wiki/List_of_Nasdaq-100_companies", "https://en.wikipedia.org/wiki/Nasdaq-100"]:
               try:
-                  i = t.info; print("info keys:", len(i), "trailingEps", i.get("trailingEps"), "currency", i.get("currency"), i.get("financialCurrency"))
+                  r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (radar-valor)"}, timeout=30)
+                  print(url, r.status_code)
+                  for k, tb in enumerate(pd.read_html(StringIO(r.text))):
+                      if len(tb) > 50: print("   tabla", k, tb.shape, list(map(str, tb.columns))[:6])
               except Exception as e:
-                  print("info ERROR", str(e)[:300])
-          import requests
-          r = requests.get("https://en.wikipedia.org/wiki/Nasdaq-100", headers={"User-Agent": "Mozilla/5.0 (radar-valor)"}, timeout=30)
-          from io import StringIO
-          for k, tb in enumerate(pd.read_html(StringIO(r.text))):
-              print("wiki tabla", k, tb.shape, list(map(str, tb.columns))[:6])
+                  print(url, "ERROR", e)
           PY
