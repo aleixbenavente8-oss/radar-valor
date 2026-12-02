@@ -279,7 +279,8 @@ def descargar_fundamentales(ticker: str) -> dict | None:
         except Exception as e:
             if intento == 2:
                 return {"ticker": ticker, "error": str(e)[:120]}
-            time.sleep(2 * (intento + 1))
+            limitado = "Too Many Requests" in str(e) or "Rate limit" in str(e)
+            time.sleep((30 if limitado else 2) * (intento + 1))   # Yahoo frena: espera más antes de reintentar
 
 
 def actualizar_fundamentales(universo: pd.DataFrame, forzar: bool = False) -> pd.DataFrame:
