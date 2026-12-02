@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radar de Valor</title>
+<meta name="theme-color" content="#0f1b2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Radar de Valor">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="icon" href="icono-192.png">
+<style>
+:root{
+  --navy:#0f1b2d;--navy2:#172a45;--ink:#1a2233;--mute:#6b7689;--line:#e3e7ee;--bg:#f5f7fa;--card:#fff;
+  --buy:#1b7f4b;--buybg:#e6f4ec;--watch:#a86500;--watchbg:#fdf3e1;--no:#a33;--nobg:#fbeaea;--accent:#2f6fde;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45}
+header{background:var(--navy);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 20px 0}
+.hwrap,.wrap{max-width:1180px;margin:0 auto}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.2px}
+.logo svg{flex:none}
+.meta{color:#9fb0c8;font-size:13px;margin-left:auto;text-align:right}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{border:1px solid #33496b;background:var(--navy2);color:#fff;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-family:inherit}
+.btn.primary{background:#2f6fde;border-color:#2f6fde}
+.btn:hover{filter:brightness(1.12)}
+nav{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
+nav button{background:none;border:0;color:#9fb0c8;font:inherit;font-weight:600;padding:10px 14px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:#fff;border-bottom-color:#5b9bff}
+main{padding:20px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:26px;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.kpi span{color:var(--mute);font-size:13px}
+.kpi.buy b{color:var(--buy)}.kpi.watch b{color:var(--watch)}
+.news{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:14px}
+.news .chip{margin:2px 4px 2px 0}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:20px;font-family:var(--mono)}
+.chip.in{background:var(--buybg);color:var(--buy)}.chip.out{background:var(--nobg);color:var(--no)}
+.sec-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
+.sec-title h2{margin:0;font-size:19px}
+.sec-title p{margin:0;color:var(--mute);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.card .hd{display:flex;justify-content:space-between;gap:10px}
+.tk{font-family:var(--mono);font-weight:700;font-size:15px}
+.nm{color:var(--mute);font-size:13px}
+.ms{text-align:right}
+.ms b{font-size:26px;color:var(--buy);font-variant-numeric:tabular-nums;line-height:1}
+.ms small{display:block;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.pv{font-size:13px}
+.bar{position:relative;height:10px;border-radius:6px;background:#eef1f5;margin:6px 0 4px}
+.bar i{position:absolute;top:0;bottom:0;border-radius:6px}
+.bar .v{background:#bfe3cd}.bar .p{background:var(--navy);width:3px;border-radius:0;top:-3px;bottom:-3px}
+.bar .bp{background:var(--buy);width:2px;top:-3px;bottom:-3px;border-radius:0}
+.pvleg{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+ul.rs{list-style:none;margin:0;padding:0;font-size:13.5px}
+ul.rs li{padding:3px 0 3px 22px;position:relative}
+ul.rs li:before{position:absolute;left:0;top:3px;font-weight:700}
+ul.pro li:before{content:"✓";color:var(--buy)}
+ul.con li:before{content:"!";color:var(--watch);background:var(--watchbg);border-radius:50%;width:15px;height:15px;font-size:11px;text-align:center;line-height:15px;top:5px}
+.lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mute);margin-top:2px}
+.card .ft{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:6px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
+.link{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;padding:0}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filters input,.filters select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.filters input[type=search]{flex:1;min-width:180px}
+.tbl{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:#f0f3f7;text-align:right;padding:9px 10px;font-size:12px;color:var(--mute);cursor:pointer;white-space:nowrap;user-select:none}
+th:nth-child(-n+3){text-align:left}
+td{padding:8px 10px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+td:nth-child(-n+3){text-align:left}
+td:nth-child(2){max-width:220px;overflow:hidden;text-overflow:ellipsis}
+tr:hover td{background:#f8fafc;cursor:pointer}
+.sg{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:20px}
+.sg.COMPRAR{background:var(--buybg);color:var(--buy)}.sg.VIGILAR{background:var(--watchbg);color:var(--watch)}
+.sg.NO{background:#eef1f5;color:var(--mute)}.sg.Sin{background:#eef1f5;color:#aab}
+.neg{color:var(--no)}.pos{color:var(--buy)}
+.more{text-align:center;margin:12px 0}
+.empty{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:30px;text-align:center;color:var(--mute)}
+.method{background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px 24px 18px;max-width:820px}
+.method h3{margin:22px 0 6px;font-size:16px}
+.method code{font-family:var(--mono);background:#f0f3f7;padding:1px 6px;border-radius:4px;font-size:13px}
+.disc{color:var(--mute);font-size:12.5px;margin-top:22px;text-align:center}
+/* panel y modal */
+.ov{position:fixed;inset:0;background:rgba(10,18,30,.45);display:none;z-index:20}
+.ov.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);background:#fff;z-index:21;transform:translateX(105%);transition:transform .2s;padding:20px;overflow-y:auto;padding-top:calc(20px + env(safe-area-inset-top))}
+.drawer.on{transform:none}
+.drawer h3{margin:0 0 4px}
+.fld{margin:16px 0}
+.fld label{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.fld label output{font-family:var(--mono);color:var(--accent)}
+.fld input[type=range]{width:100%}
+.fld small{color:var(--mute);font-size:12px;display:block;margin-top:2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:6px}
+.seg button{flex:1;border:0;background:#fff;padding:8px;font:inherit;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--navy);color:#fff}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,94vw);max-height:90vh;overflow-y:auto;background:#fff;border-radius:16px;z-index:21;padding:22px;display:none}
+.modal.on{display:block}
+.x{float:right;background:#eef1f5;border:0;border-radius:50%;width:32px;height:32px;font-size:18px;cursor:pointer}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.mgrid div{background:#f5f7fa;border-radius:10px;padding:10px}
+.mgrid b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.mgrid span{font-size:12px;color:var(--mute)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.loading{padding:60px;text-align:center;color:var(--mute)}
+@media (max-width:760px){
+  main{padding:14px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .meta{margin-left:0;text-align:left;width:100%}
+  .grid{grid-template-columns:1fr}
+  .mgrid{grid-template-columns:repeat(2,1fr)}
+  .two{grid-template-columns:1fr}
+  .hide-m{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <div class="top">
+      <div class="logo">
+        <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2f6fde"/><path d="M7 22 L13 15 L18 19 L25 10" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="10" r="2.6" fill="#7fe0a8"/></svg>
+        Radar de Valor
+      </div>
+      <div class="meta" id="meta">Cargando…</div>
+    </div>
+    <div class="btns">
+      <a class="btn primary" id="dl" href="valoracion.xlsx" download>⬇ Excel del día</a>
+      <button class="btn" onclick="abrirPanel()">⚙ Parámetros</button>
+    </div>
+    <nav id="nav">
+      <button data-t="comprar" class="on">Dónde invertir</button>
+      <button data-t="vigilar">Vigilar</button>
+      <button data-t="ranking">Ranking completo</button>
+      <button data-t="metodo">Cómo funciona</button>
+    </nav>
+  </div>
+</header>
+
+<main><div class="wrap" id="app"><div class="loading">Cargando datos…</div></div></main>
+
+<div class="ov" id="ov" onclick="cerrarTodo()"></div>
+<aside class="drawer" id="drawer">
+  <button class="x" onclick="cerrarTodo()">×</button>
+  <h3>Parámetros</h3>
+  <small style="color:var(--mute)">Cambia el criterio y todo se recalcula al momento. Se guardan en este dispositivo.</small>
+  <div class="fld"><label>Método PER justo</label>
+    <div class="seg" id="segPer"><button data-v="Histórico">Histórico propio</button><button data-v="Fijo">Fijo</button></div>
+    <small>Histórico = PER mediano de la empresa, entre suelo y techo.</small></div>
+  <div class="fld"><label>PER fijo <output id="o_per_fijo"></output></label><input type="range" id="per_fijo" min="6" max="30" step="0.5"></div>
+  <div class="fld"><label>PER suelo <output id="o_per_min"></output></label><input type="range" id="per_min" min="3" max="20" step="0.5"></div>
+  <div class="fld"><label>PER techo <output id="o_per_max"></output></label><input type="range" id="per_max" min="10" max="50" step="0.5"></div>
+  <div class="fld"><label>Margen para COMPRAR <output id="o_mos_comprar"></output></label><input type="range" id="mos_comprar" min="0" max="0.7" step="0.05"></div>
+  <div class="fld"><label>Margen para VIGILAR <output id="o_mos_vigilar"></output></label><input type="range" id="mos_vigilar" min="0" max="0.7" step="0.05"></div>
+  <div class="fld"><label>BPA 12m ≥ % normalizado <output id="o_ratio_ttm_min"></output></label><input type="range" id="ratio_ttm_min" min="0" max="1.2" step="0.05">
+    <small>Filtro anti-trampa de valor.</small></div>
+  <div class="fld"><label>Deuda/Patrimonio máx. <output id="o_de_max"></output></label><input type="range" id="de_max" min="0" max="6" step="0.25"></div>
+  <div class="fld"><label>Años mínimos de BPA <output id="o_anios_min"></output></label><input type="range" id="anios_min" min="3" max="5" step="1"></div>
+  <div class="fld"><label>Capitalización mínima (mill.) <output id="o_cap_min"></output></label><input type="range" id="cap_min" min="0" max="50000" step="1000"></div>
+  <button class="btn" style="background:#eef1f5;color:var(--ink);border-color:var(--line)" onclick="restablecer()">Restablecer valores por defecto</button>
+  <p style="color:var(--mute);font-size:12px">El Excel descargable usa los valores por defecto. Puedes cambiarlos dentro, en la hoja Parámetros.</p>
+</aside>
+<div class="modal" id="modal"></div>
+
+<script>
+let ALL=[], DATA=null, HIST={}, P={}, DEF={}, ROWS=[], TAB='comprar', SORT={k:'ms',d:-1}, LIMIT=100;
+const CICLICOS=['Energy','Basic Materials'];
+const $=s=>document.querySelector(s);
+const fmt=(v,d=2)=>v==null||!isFinite(v)?'—':v.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=(v,d=0)=>v==null||!isFinite(v)?'—':(v*100).toLocaleString('es-ES',{maximumFractionDigits:d})+'%';
+const x=(v,d=1)=>v==null||!isFinite(v)?'—':fmt(v,d)+'x';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=v=>typeof v==='number'&&isFinite(v);
+function store(k,v){try{v===undefined?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+
+/* ---------- cálculo: espejo exacto de motor.calcular() y de las fórmulas del Excel ---------- */
+function calcular(){
+  ALL=DATA.empresas.map(c=>{
+    const e=c.e.filter(num), anios=e.length;
+    const norm=anios>=P.anios_min? e.reduce((a,b)=>a+b,0)/anios : null;
+    const todosPos=c.e.filter(num).every(v=>v>0);
+    const perAct=num(c.ttm)&&c.ttm>0&&num(c.p)? c.p/c.ttm:null;
+    const perNorm=num(norm)&&norm>0&&num(c.p)? c.p/norm:null;
+    let pj=P.per_fijo, acot=null;
+    if(P.metodo_per==='Histórico'&&num(c.ph)&&c.ph>0){pj=Math.min(Math.max(c.ph,P.per_min),P.per_max); if(pj!==c.ph)acot=pj>c.ph?'suelo':'techo';}
+    const vi=num(norm)&&norm>0? norm*pj:null;
+    const ms=num(vi)&&num(c.p)? (vi-c.p)/vi:null;
+    const pot=num(vi)&&num(c.p)&&c.p>0? vi/c.p-1:null;
+    const ratio=num(norm)&&norm>0&&num(c.ttm)? c.ttm/norm:null;
+    const okDe=!num(c.de)||c.de<=P.de_max;
+    const calidad=todosPos&&num(ratio)&&ratio>=P.ratio_ttm_min&&okDe;
+    let sg='NO'; if(!num(ms))sg='Sin datos'; else if(ms>=P.mos_comprar&&calidad)sg='COMPRAR'; else if(ms>=P.mos_vigilar)sg='VIGILAR';
+    return {...c,anios,norm,todosPos,perAct,perNorm,pj,acot,vi,ms,pot,ratio,okDe,calidad,sg};
+  });
+  ROWS=ALL.filter(r=>(r.cap??0)>=P.cap_min);
+}
+
+/* ---------- motivos y riesgos ---------- */
+function motivos(r){
+  const pro=[],con=[];
+  if(num(r.perNorm)) pro.push(`Cotiza a ${x(r.perNorm)} su beneficio normalizado, frente a un PER justo de ${x(r.pj)}`);
+  if(num(r.ms)&&num(r.vi)) pro.push(`Margen de seguridad del ${pct(r.ms)}: vale ${fmt(r.vi)} y cotiza a ${fmt(r.p)} ${esc(r.d)}`);
+  if(r.todosPos&&r.anios) pro.push(`Beneficio positivo en los ${r.anios} ejercicios analizados`);
+  const e=r.e.filter(num);
+  if(e.length>=3&&e[0]>0&&e[e.length-1]>0){
+    const g=Math.pow(e[e.length-1]/e[0],1/(e.length-1))-1;
+    if(g>0.03) pro.push(`BPA creciendo un ${pct(g,1)} anual en el periodo`);
+    else if(g<-0.03) con.push(`BPA cayendo un ${pct(-g,1)} anual en el periodo`);
+  }
+  if(num(r.ratio)){
+    if(r.ratio>=P.ratio_ttm_min&&r.ratio<=1.5) pro.push(`Beneficio de los últimos 12 meses al ${pct(r.ratio)} de la media: sin deterioro reciente`);
+    if(r.ratio>1.5) con.push(`Beneficio actual al ${pct(r.ratio)} de la media: comprueba que sea sostenible`);
+    if(r.ratio<P.ratio_ttm_min) con.push(`Beneficio de los últimos 12 meses solo al ${pct(r.ratio)} de la media: posible deterioro`);
+  } else con.push('Sin dato de beneficio de los últimos 12 meses');
+  if(num(r.de)){ if(r.de<=0.5) pro.push(`Balance sólido: deuda de ${x(r.de,2)} el patrimonio`);
+    else if(r.de>P.de_max) con.push(`Deuda elevada: ${x(r.de,2)} el patrimonio`);
+    else if(r.de>1.5) con.push(`Deuda a vigilar: ${x(r.de,2)} el patrimonio`); }
+  if(CICLICOS.includes(r.s)) con.push('Sector cíclico: la media de 5 años puede coincidir con el pico del ciclo');
+  if(r.s==='Financial Services') con.push('Banco o aseguradora: contrasta también con P/VC y ROE');
+  if(r.anios&&r.anios<5) con.push(`Solo ${r.anios} ejercicios de BPA disponibles`);
+  if(r.acot==='techo') con.push(`Su PER histórico (${x(r.ph)}) se ha acotado al techo de ${x(P.per_max)}`);
+  if(num(r.perAct)&&r.perAct<5) con.push(`PER actual de ${x(r.perAct)}: el mercado podría anticipar problemas`);
+  if(num(r.ms)&&r.ms>0.6) con.push('Margen extremo: revisa extraordinarios o datos erróneos antes de fiarte');
+  if(e.length>=3){const m=e.reduce((a,b)=>a+b,0)/e.length, sd=Math.sqrt(e.reduce((a,b)=>a+(b-m)**2,0)/e.length);
+    if(m>0&&sd/m>0.4) con.push('Beneficios muy irregulares de un año a otro');}
+  if(!r.todosPos) con.push('Ha tenido pérdidas en alguno de los ejercicios');
+  return {pro,con};
+}
+
+/* ---------- vistas ---------- */
+function cabecera(){
+  const a=new Date(DATA.actualizado);
+  $('#meta').innerHTML=`Actualizado ${a.toLocaleDateString('es-ES',{day:'numeric',month:'short'})} · ${a.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}<br>Precios al cierre del ${DATA.fecha_precios?new Date(DATA.fecha_precios).toLocaleDateString('es-ES',{day:'numeric',month:'long'}):'—'}`;
+}
+function kpis(){
+  const val=ROWS.filter(r=>num(r.ms)), c=ROWS.filter(r=>r.sg==='COMPRAR').length, v=ROWS.filter(r=>r.sg==='VIGILAR').length;
+  const s=val.map(r=>r.ms).sort((a,b)=>a-b), med=s.length?s[Math.floor(s.length/2)]:null;
+  return `<div class="kpis"><div class="kpi"><b>${val.length}</b><span>empresas valoradas</span></div>
+  <div class="kpi buy"><b>${c}</b><span>para comprar</span></div><div class="kpi watch"><b>${v}</b><span>para vigilar</span></div>
+  <div class="kpi"><b class="${med<0?'neg':''}">${pct(med)}</b><span>margen mediano del mercado</span></div></div>`;
+}
+function novedades(){
+  const f=Object.keys(HIST).sort(); if(f.length<2) return '';
+  const hoy=new Set(HIST[f[f.length-1]]), ay=new Set(HIST[f[f.length-2]]);
+  const ent=[...hoy].filter(t=>!ay.has(t)), sal=[...ay].filter(t=>!hoy.has(t));
+  const fch=new Date(f[f.length-2]).toLocaleDateString('es-ES',{day:'numeric',month:'short'});
+  if(!ent.length&&!sal.length) return `<div class="news">Sin cambios en la lista de compra respecto al ${fch}.</div>`;
+  const ch=(l,k)=>l.slice(0,15).map(t=>`<button class="chip ${k} link" onclick="ficha('${esc(t)}')">${esc(t)}</button>`).join('')+(l.length>15?` <span style="color:var(--mute)">y ${l.length-15} más</span>`:'');
+  return `<div class="news"><b>Novedades desde el ${fch}</b> <span style="color:var(--mute)">(parámetros por defecto)</span><br>
+   ${ent.length?`Entran en compra: ${ch(ent,'in')}`:''} ${sal.length?`<br>Salen: ${ch(sal,'out')}`:''}</div>`;
+}
+function barraPV(r){
+  if(!num(r.vi)||!num(r.p)) return '';
+  const mx=Math.max(r.vi,r.p)*1.08, bp=r.vi*(1-P.mos_comprar);
+  return `<div class="pv"><div class="bar"><i class="v" style="left:0;width:${r.vi/mx*100}%"></i><i class="bp" style="left:${bp/mx*100}%" title="Precio de compra"></i><i class="p" style="left:${r.p/mx*100}%" title="Precio"></i></div>
+  <div class="pvleg"><span>Precio <b style="color:var(--ink)">${fmt(r.p)}</b></span><span>Compra hasta <b style="color:var(--buy)">${fmt(bp)}</b></span><span>Valor <b style="color:var(--ink)">${fmt(r.vi)}</b></span></div></div>`;
+}
+function tarjeta(r){
+  const m=motivos(r);
+  return `<div class="card"><div class="hd"><div><div class="tk">${esc(r.t)}</div><div class="nm">${esc(r.n)}</div><div class="nm">${esc(r.s||'—')} · ${esc(r.r||'')}</div></div>
+   <div class="ms"><b style="${r.sg==='VIGILAR'?'color:var(--watch)':''}">${pct(r.ms)}</b><small>margen</small></div></div>
+   ${barraPV(r)}
+   <div class="lbl">Por qué</div><ul class="rs pro">${m.pro.slice(0,4).map(t=>`<li>${t}</li>`).join('')}</ul>
+   ${m.con.length?`<div class="lbl">A tener en cuenta</div><ul class="rs con">${m.con.slice(0,3).map(t=>`<li>${t}</li>`).join('')}</ul>`:''}
+   <div class="ft"><span>PER actual ${x(r.perAct)} · potencial ${pct(r.pot)}</span><button class="link" onclick="ficha('${esc(r.t)}')">Ver ficha →</button></div></div>`;
+}
+function vistaLista(tipo){
+  const l=ROWS.filter(r=>r.sg===tipo).sort((a,b)=>b.ms-a.ms);
+  const tit=tipo==='COMPRAR'?['Dónde invertir hoy',`Margen ≥ ${pct(P.mos_comprar)} y supera los filtros de calidad · de mayor a menor margen`]
+    :['Para vigilar','Margen interesante, pero no llega al umbral o falla algún filtro: si cae el precio o mejora el beneficio, pueden pasar a compra'];
+  return kpis()+(tipo==='COMPRAR'?novedades():'')+`<div class="sec-title"><h2>${tit[0]}</h2><p>${tit[1]}</p></div>`+
+    (l.length?`<div class="grid">${l.slice(0,LIMIT).map(tarjeta).join('')}</div>${l.length>LIMIT?`<div class="more"><button class="btn primary" onclick="LIMIT+=100;pintar()">Ver más (${l.length-LIMIT})</button></div>`:''}`
+     :`<div class="empty">Ninguna empresa cumple los criterios con estos parámetros.<br>Prueba a bajar el margen mínimo en ⚙ Parámetros.</div>`);
+}
+const COLS=[['t','Ticker'],['n','Empresa'],['s','Sector'],['p','Precio'],['norm','BPA norm.'],['perAct','PER'],['perNorm','PER s/norm.'],['pj','PER justo'],['vi','Valor'],['ms','Margen'],['pot','Potencial'],['ratio','BPA12m/norm'],['de','D/P'],['sg','Señal']];
+function vistaRanking(){
+  const q=($('#q')?.value||'').toLowerCase(), reg=$('#freg')?.value||'', sec=$('#fsec')?.value||'', sg=$('#fsg')?.value||'';
+  const regs=[...new Set(DATA.empresas.map(r=>r.r).filter(Boolean))].sort(), secs=[...new Set(DATA.empresas.map(r=>r.s).filter(Boolean))].sort();
+  let l=ROWS.filter(r=>(!q||(r.t+' '+r.n).toLowerCase().includes(q))&&(!reg||r.r===reg)&&(!sec||r.s===sec)&&(!sg||r.sg===sg));
+  l.sort((a,b)=>{const A=a[SORT.k],B=b[SORT.k]; if(A==null||A===''||(typeof A==='number'&&!isFinite(A)))return 1; if(B==null||B===''||(typeof B==='number'&&!isFinite(B)))return -1; return (A>B?1:A<B?-1:0)*SORT.d;});
+  const op=(arr,v,t)=>`<option value="">${t}</option>`+arr.map(a=>`<option ${a===v?'selected':''}>${esc(a)}</option>`).join('');
+  const cell=(r,k)=>{const v=r[k];
+    if(k==='sg')return `<span class="sg ${v.split(' ')[0]}">${v}</span>`;
+    if(k==='t')return `<b style="font-family:var(--mono)">${esc(v)}</b>`;
+    if(k==='n'||k==='s')return esc(v);
+    if(k==='ms'||k==='pot')return `<span class="${v<0?'neg':v>=P.mos_comprar?'pos':''}">${pct(v,1)}</span>`;
+    if(k==='ratio')return pct(v);
+    if(k==='perAct'||k==='perNorm'||k==='pj')return x(v); if(k==='de')return x(v,2); return fmt(v);};
+  return kpis()+`<div class="filters"><input type="search" id="q" placeholder="Buscar empresa o ticker…" value="${esc(q)}" oninput="pintar(true)">
+   <select id="freg" onchange="pintar()">${op(regs,reg,'Todas las regiones')}</select>
+   <select id="fsec" onchange="pintar()">${op(secs,sec,'Todos los sectores')}</select>
+   <select id="fsg" onchange="pintar()">${op(['COMPRAR','VIGILAR','NO','Sin datos'],sg,'Todas las señales')}</select></div>
+   <div class="tbl"><table><thead><tr>${COLS.map(([k,h])=>`<th onclick="ordenar('${k}')">${h}${SORT.k===k?(SORT.d<0?' ▼':' ▲'):''}</th>`).join('')}</tr></thead>
+   <tbody>${l.slice(0,LIMIT).map(r=>`<tr onclick="ficha('${esc(r.t)}')">${COLS.map(([k])=>`<td>${cell(r,k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+   ${l.length>LIMIT?`<div class="more"><button class="btn primary" onclick="LIMIT+=200;pintar()">Ver más (${l.length-LIMIT})</button></div>`:''}`;
+}
+function vistaMetodo(){
+  const p=DEF;
+  return `<div class="method">
+  <h3>1 · Beneficio normalizado</h3><p>Media del BPA diluido de los últimos ${DATA.n_anios} ejercicios. Evita valorar una empresa por un año excepcionalmente bueno o malo. En EE. UU. sale de los informes anuales 10-K de la SEC; en Europa, de Yahoo Finance.</p>
+  <h3>2 · PER justo</h3><p>PER mediano histórico de la propia empresa (precio al cierre de cada ejercicio / BPA de ese ejercicio), acotado entre <code>${x(p.per_min)}</code> y <code>${x(p.per_max)}</code> para no pagar múltiplos de burbuja ni castigar un mal momento. También puedes usar un PER fijo (por ejemplo, 15x de Graham).</p>
+  <h3>3 · Valor intrínseco y margen de seguridad</h3><p><code>Valor = BPA normalizado × PER justo</code><br><code>Margen = (Valor − Precio) / Valor</code><br>Un margen del 30 % significa que compras a 70 lo que estimas que vale 100: si la estimación es optimista, el margen te protege.</p>
+  <h3>4 · Filtros de calidad (contra las trampas de valor)</h3><p>Para la señal <b>COMPRAR</b>, además del margen ≥ ${pct(p.mos_comprar)}, hace falta:<br>· beneficio positivo todos los años;<br>· beneficio de los últimos 12 meses ≥ ${pct(p.ratio_ttm_min)} de la media (si se está hundiendo, la media engaña);<br>· deuda/patrimonio ≤ ${x(p.de_max)} (no se aplica a bancos).</p>
+  <h3>5 · Cuándo desconfiar</h3><p>Cíclicas en pico de ciclo, beneficios con extraordinarios (venta de un negocio, deterioros), márgenes superiores al 60 % (casi siempre hay algo que el modelo no ve) y bancos (mejor P/VC y ROE). Cada tarjeta muestra estos avisos en "A tener en cuenta".</p>
+  <h3>6 · Actualización</h3><p>Cada día laborable a las 23:00 (tras el cierre de Wall Street) se actualizan los precios. Los BPA se vuelven a descargar cada 7 días. El Excel del día tiene las fórmulas vivas y la hoja Parámetros.</p>
+  </div>`;
+}
+function svgBPA(r){
+  const vals=[...r.e,r.ttm], lab=[...r.e.map((_,i)=>i===r.e.length-1?'Últ.':`${i-r.e.length+1}`),'12m'];
+  const ok=vals.filter(num); if(!ok.length) return '';
+  const W=340,H=180,pad=24, mx=Math.max(0,...ok,r.norm||0), mn=Math.min(0,...ok), sc=v=>pad+(mx-v)/(mx-mn||1)*(H-2*pad), bw=(W-20)/vals.length;
+  let s=`<svg viewBox="0 0 ${W} ${H+16}" width="100%" role="img" aria-label="BPA por año"><line x1="0" x2="${W}" y1="${sc(0)}" y2="${sc(0)}" stroke="#cbd2dc"/>`;
+  vals.forEach((v,i)=>{ if(!num(v))return; const y=Math.min(sc(v),sc(0)), h=Math.abs(sc(v)-sc(0));
+    s+=`<rect x="${10+i*bw+bw*.18}" y="${y}" width="${bw*.64}" height="${Math.max(h,1)}" rx="3" fill="${i===vals.length-1?'#2f6fde':v<0?'#c0504d':'#9aa8bb'}"/>
+    <text x="${10+i*bw+bw/2}" y="${v>=0?y-4:y+h+11}" font-size="10" text-anchor="middle" fill="#1a2233">${fmt(v)}</text>`;
+    s+=`<text x="${10+i*bw+bw/2}" y="${H+12}" font-size="10" text-anchor="middle" fill="#6b7689">${lab[i]}</text>`;});
+  if(num(r.norm)) s+=`<line x1="6" x2="${W-4}" y1="${sc(r.norm)}" y2="${sc(r.norm)}" stroke="#1b7f4b" stroke-dasharray="5 4" stroke-width="1.5"/>`;
+  return s+`</svg><div style="font-size:12px;color:var(--mute)"><span style="color:#1b7f4b">- - -</span> BPA normalizado ${fmt(r.norm)} · <span style="color:#2f6fde">■</span> últimos 12 meses · años relativos al último ejercicio</div>`;
+}
+function ficha(t){
+  const r=ALL.find(z=>z.t===t);
+  if(!r) return; const m=motivos(r);
+  $('#modal').innerHTML=`<button class="x" onclick="cerrarTodo()">×</button>
+   <div class="tk" style="font-size:20px">${esc(r.t)} <span class="sg ${r.sg.split(' ')[0]}" style="vertical-align:middle">${r.sg}</span></div>
+   <div class="nm">${esc(r.n)} · ${esc(r.s||'—')} · ${esc(r.i||r.r||'')} · BPA: ${esc(r.fb)} · último ejercicio ${esc(r.ue)}</div>
+   <div class="mgrid"><div><span>Precio</span><b>${fmt(r.p)} <small>${esc(r.d)}</small></b></div><div><span>Valor intrínseco</span><b>${fmt(r.vi)}</b></div>
+   <div><span>Margen de seguridad</span><b class="${r.ms<0?'neg':'pos'}">${pct(r.ms,1)}</b></div><div><span>Compra hasta</span><b>${num(r.vi)?fmt(r.vi*(1-P.mos_comprar)):'—'}</b></div>
+   <div><span>BPA normalizado</span><b>${fmt(r.norm)}</b></div><div><span>PER justo</span><b>${x(r.pj)}</b></div>
+   <div><span>PER actual / s. norm.</span><b>${x(r.perAct)} / ${x(r.perNorm)}</b></div><div><span>Deuda/Patrimonio</span><b>${x(r.de,2)}</b></div></div>
+   ${barraPV(r)}
+   <div class="two" style="margin-top:14px"><div><div class="lbl">BPA por ejercicio</div>${svgBPA(r)}</div>
+   <div><div class="lbl">Por qué</div><ul class="rs pro">${m.pro.map(t=>`<li>${t}</li>`).join('')||'<li>—</li>'}</ul>
+   ${m.con.length?`<div class="lbl" style="margin-top:8px">A tener en cuenta</div><ul class="rs con">${m.con.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}</div></div>
+   <p class="disc">Antes de invertir, revisa las cuentas anuales y los últimos resultados de la empresa.</p>`;
+  $('#modal').classList.add('on'); $('#ov').classList.add('on');
+}
+function ordenar(k){SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:['t','n','s','sg'].includes(k)?1:-1};pintar();}
+function pintar(keepFocus){
+  const pos=keepFocus&&$('#q')?$('#q').selectionStart:null;
+  $('#app').innerHTML=(TAB==='comprar'?vistaLista('COMPRAR'):TAB==='vigilar'?vistaLista('VIGILAR'):TAB==='ranking'?vistaRanking():vistaMetodo())+
+   `<p class="disc">Herramienta de cribado con datos públicos (SEC EDGAR, Yahoo Finance). No es asesoramiento financiero.</p>`;
+  if(pos!=null){$('#q').focus();$('#q').setSelectionRange(pos,pos);}
+}
+
+/* ---------- parámetros ---------- */
+const PCTS=['mos_comprar','mos_vigilar','ratio_ttm_min'];
+function syncPanel(){
+  document.querySelectorAll('#segPer button').forEach(b=>b.classList.toggle('on',b.dataset.v===P.metodo_per));
+  ['per_fijo','per_min','per_max','mos_comprar','mos_vigilar','ratio_ttm_min','de_max','anios_min','cap_min'].forEach(k=>{
+    $('#'+k).value=P[k]; $('#o_'+k).textContent=PCTS.includes(k)?pct(P[k]):k==='cap_min'?fmt(P[k],0):k==='anios_min'?P[k]:x(P[k],k==='de_max'?2:1);});
+}
+function abrirPanel(){syncPanel();$('#drawer').classList.add('on');$('#ov').classList.add('on');}
+function cerrarTodo(){['#drawer','#modal','#ov'].forEach(s=>$(s).classList.remove('on'));}
+function restablecer(){P={...DEF};store('params',undefined);syncPanel();calcular();pintar();}
+document.querySelectorAll('#drawer input[type=range]').forEach(i=>i.addEventListener('input',()=>{P[i.id]=parseFloat(i.value);store('params',P);syncPanel();calcular();pintar();}));
+document.querySelectorAll('#segPer button').forEach(b=>b.onclick=()=>{P.metodo_per=b.dataset.v;store('params',P);syncPanel();calcular();pintar();});
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;LIMIT=100;document.querySelectorAll('#nav button').forEach(z=>z.classList.toggle('on',z===b));pintar();window.scrollTo(0,0);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')cerrarTodo();});
+
+(async()=>{
+  try{
+    const v='?v='+Date.now();
+    DATA=await (await fetch('data.json'+v)).json();
+    try{HIST=await (await fetch('historial.json'+v)).json();}catch(e){HIST={};}
+    DEF={...DATA.params,cap_min:0}; P={...DEF,...(load('params')||{})};
+    $('#dl').href='valoracion.xlsx'+v;
+    cabecera(); calcular(); pintar();
+  }catch(e){ $('#app').innerHTML=`<div class="empty">Todavía no hay datos publicados. El robot los genera cada noche a las 23:00 (o lánzalo a mano desde GitHub → Actions).</div>`; $('#meta').textContent=''; }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+yfinance>=0.2.54
+pandas>=2.0
+numpy
+openpyxl
+requests
+lxml
+streamlit>=1.40
+plotly

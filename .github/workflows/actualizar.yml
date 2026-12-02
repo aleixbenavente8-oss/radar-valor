@@ -1,0 +1,41 @@
+name: Actualizar valoración
+
+on:
+  schedule:
+    - cron: "0 22 * * 1-5"   # 23:00 hora de Madrid en invierno (00:00 en verano), de lunes a viernes
+  workflow_dispatch:          # botón "Run workflow" para lanzarlo a mano
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizar
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Descargar datos y recalcular
+        env:
+          SEC_EMAIL: ${{ secrets.SEC_EMAIL }}
+        run: python motor.py
+
+      - name: Publicar resultados
+        run: |
+          git config user.name "radar-valor-bot"
+          git config user.email "radar-valor-bot@users.noreply.github.com"
+          git add datos docs valoracion.xlsx
+          git diff --cached --quiet || git commit -m "Actualización $(date -u +'%Y-%m-%d')"
+          git push
