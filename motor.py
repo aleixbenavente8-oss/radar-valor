@@ -121,7 +121,7 @@ def _fila_eps(df: pd.DataFrame) -> pd.Series | None:
 
 # ---- SEC EDGAR (solo EE. UU.)
 import threading
-_sec_lock = threading.Lock()
+_sec_lock = threading.RLock()       # reentrante: _sec_cik llama a _sec_get con el lock tomado
 _sec_ultimo = [0.0]
 _sec_ciks: dict[str, int] | None = None
 
